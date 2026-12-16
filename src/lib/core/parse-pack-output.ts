@@ -15,12 +15,14 @@ function isNonEmptyString(value: unknown): value is string {
 }
 
 /**
- * Collect JSON arrays from free-form npm output. Strings inside arrays are
+ * Find candidate JSON array slices in free-form npm output. Strings are
  * respected, so brackets in notice text or JSON strings do not split a
  * candidate.
  */
-function findJsonArrays(input: string): unknown[] {
-	const arrays: unknown[] = [];
+function findJsonArrayRanges(
+	input: string,
+): Array<{ start: number; end: number }> {
+	const ranges: Array<{ start: number; end: number }> = [];
 	const starts: number[] = [];
 	let escaped = false;
 	let inString = false;
@@ -51,19 +53,13 @@ function findJsonArrays(input: string): unknown[] {
 		} else if (character === "]" && starts.length > 0) {
 			const start = starts.pop();
 
-			if (start === undefined) {
-				continue;
-			}
-
-			try {
-				arrays.push(JSON.parse(input.slice(start, index + 1)));
-			} catch {
-				// Not a complete JSON array; keep scanning.
+			if (start !== undefined) {
+				ranges.push({ start, end: index });
 			}
 		}
 	}
 
-	return arrays;
+	return ranges;
 }
 
 function toPackOutput(value: unknown): PackOutput | null {
@@ -100,10 +96,33 @@ function toPackOutput(value: unknown): PackOutput | null {
  * `null`.
  */
 export function parsePackOutput(output: string): PackOutput | null {
-	const arrays = findJsonArrays(stripAnsi(output));
+	const input = stripAnsi(output);
+	const ranges = findJsonArrayRanges(input);
 
-	for (let index = arrays.length - 1; index >= 0; index -= 1) {
-		const parsed = toPackOutput(arrays[index]);
+	for (let index = ranges.length - 1; index >= 0; index -= 1) {
+		const range = ranges[index];
+
+		if (range === undefined) {
+			continue;
+		}
+
+		// Candidate arrays only need parsing if they contain a filename key.
+		const filenameIndex = input.indexOf('"filename"', range.start);
+
+		if (filenameIndex === -1 || filenameIndex > range.end) {
+			continue;
+		}
+
+		let value: unknown;
+
+		try {
+			value = JSON.parse(input.slice(range.start, range.end + 1));
+		} catch {
+			// Not a complete JSON array; keep scanning.
+			continue;
+		}
+
+		const parsed = toPackOutput(value);
 
 		if (parsed !== null) {
 			return parsed;
