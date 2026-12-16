@@ -71,6 +71,40 @@ function createRuntime(scenario: Scenario = {}): FakeRuntime {
 					`${call.cwd}/node_modules/${PACKAGE_NAME}/package.json`,
 					JSON.stringify(manifest),
 				);
+
+				const peers = manifest.peerDependencies;
+				const meta = manifest.peerDependenciesMeta;
+
+				if (
+					typeof peers === "object" &&
+					peers !== null &&
+					!Array.isArray(peers)
+				) {
+					for (const [peerName] of Object.entries(peers)) {
+						const entry =
+							typeof meta === "object" &&
+							meta !== null &&
+							!Array.isArray(meta)
+								? (meta as Record<string, unknown>)[peerName]
+								: undefined;
+
+						if (
+							typeof entry === "object" &&
+							entry !== null &&
+							(entry as { optional?: unknown }).optional === true
+						) {
+							continue;
+						}
+
+						runtime.put(
+							`${call.cwd}/node_modules/${peerName}/package.json`,
+							JSON.stringify({
+								name: peerName,
+								version: "1.0.0",
+							}),
+						);
+					}
+				}
 			}
 
 			return {
@@ -172,6 +206,7 @@ describe("runBundle", () => {
 			"install",
 			"--ignore-scripts",
 			"--install-strategy=nested",
+			"--omit=dev",
 		]);
 		expect(install.cwd).toMatch(WORKSPACE_BUNDLE_PATTERN);
 		expect(install.env).toMatchObject({
@@ -251,7 +286,7 @@ describe("runBundle", () => {
 		expect(lastWrite.contents).toBe(snapshot);
 	});
 
-	test("installs peer dependencies inside the package before packing", async () => {
+	test("moves hoisted peer dependencies inside the package before packing", async () => {
 		const runtime = createRuntime({
 			manifest: {
 				name: PACKAGE_NAME,
@@ -269,34 +304,30 @@ describe("runBundle", () => {
 		const result = await runBundle({ runtime, reference: reference() });
 
 		const install = runtime.calls[0]!;
-		const peerInstall = runtime.calls[1]!;
-		const pack = runtime.calls[2]!;
+		const pack = runtime.calls[1]!;
+		const installedDirectory = `${install.cwd}/node_modules/${PACKAGE_NAME}`;
 
 		expect(runtime.calls.map((call) => call.args[0])).toEqual([
 			"install",
-			"install",
 			"pack",
 		]);
-		expect(peerInstall.args).toEqual(install.args);
-		expect(peerInstall.cwd).toBe(
-			`${install.cwd}/node_modules/${PACKAGE_NAME}`,
-		);
-		expect(pack.cwd).toBe(peerInstall.cwd);
-
-		const prepared = JSON.parse(runtime.writes[0]!.contents) as Record<
-			string,
-			unknown
-		>;
-		expect(prepared.dependencies).toEqual({
-			runtime: "1.0.0",
-			react: ">=18",
-			"@types/react": "^19",
-		});
+		expect(pack.cwd).toBe(installedDirectory);
+		expect(runtime.moves).toEqual([
+			{
+				from: `${install.cwd}/node_modules/react`,
+				to: `${installedDirectory}/node_modules/react`,
+			},
+			{
+				from: `${install.cwd}/node_modules/@types/react`,
+				to: `${installedDirectory}/node_modules/@types/react`,
+			},
+		]);
 
 		const patched = JSON.parse(runtime.writes.at(-1)!.contents) as Record<
 			string,
 			unknown
 		>;
+		expect(runtime.writes).toHaveLength(1);
 		expect(patched.bundleDependencies).toEqual([
 			"@types/react",
 			"react",
@@ -313,7 +344,7 @@ describe("runBundle", () => {
 			"@types/react": "^19",
 			sass: "^1.0.0",
 		});
-		expect(result.log.match(/\$ npm install/g)).toHaveLength(2);
+		expect(result.log.match(/\$ npm install/g)).toHaveLength(1);
 	});
 
 	test("does not reinstall a peer that is already a dependency", async () => {

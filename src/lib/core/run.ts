@@ -1,5 +1,5 @@
 import { RunError, toRunError } from "./errors";
-import { createLogBuffer, stripAnsi } from "./log";
+import { createLogBuffer } from "./log";
 import { normalizePackageReference } from "./normalize-input";
 import { findTarball, parsePackOutput } from "./parse-pack-output";
 import {
@@ -17,6 +17,7 @@ const INSTALL_ARGS = [
 	"install",
 	"--ignore-scripts",
 	"--install-strategy=nested",
+	"--omit=dev",
 ];
 
 const PACK_ARGS = ["pack", "--ignore-scripts", "--json"];
@@ -46,7 +47,8 @@ const activeRuns = new WeakSet<Runtime>();
 type OutputSink = (chunk: string) => void;
 
 type LogBuffer = {
-	append(chunk: string): void;
+	append(chunk: string): string;
+	appendSanitized(chunk: string): string;
 	text(): string;
 };
 
@@ -115,14 +117,11 @@ function createOutputSink(
 			return;
 		}
 
-		const sanitized = stripAnsi(chunk).replace(/\r\n?/g, "\n");
+		const sanitized = log.append(chunk);
 
-		if (sanitized.length === 0) {
-			return;
+		if (sanitized.length > 0) {
+			onLog?.(sanitized);
 		}
-
-		log.append(sanitized);
-		onLog?.(sanitized);
 	};
 }
 
@@ -282,62 +281,27 @@ export async function runBundle(options: RunOptions): Promise<RunResult> {
 		const installed = parseInstalledManifest(installedText);
 
 		// npm hoists peer dependencies out of the installed package with the
-		// nested strategy. Install them inside the package so npm pack can
-		// include them in the archive.
+		// nested strategy. Move the already-installed copies inside the
+		// package so npm pack can include them without a second install.
 		const nestedDependencies = new Set([
 			...dependencyNames(installed.dependencies),
 			...dependencyNames(installed.optionalDependencies),
 		]);
-		const peersToInstall = Object.fromEntries(
-			Object.entries(requiredPeerDependencies(installed)).filter(
-				([name]) => !nestedDependencies.has(name),
-			),
-		);
+		const peersToMove = Object.keys(
+			requiredPeerDependencies(installed),
+		).filter((name) => !nestedDependencies.has(name));
 
-		if (Object.keys(peersToInstall).length > 0) {
-			const peerManifest = {
-				...installed,
-				dependencies: {
-					...(isRecord(installed.dependencies)
-						? installed.dependencies
-						: {}),
-					...peersToInstall,
-				},
-			};
+		for (const peerName of peersToMove) {
+			const source = `${bundleDirectory}/node_modules/${peerName}`;
+			const destination = `${installedDirectory}/node_modules/${peerName}`;
 
 			try {
-				await runtime.writeText(
-					installedManifestPath,
-					stringifyManifest(peerManifest),
-				);
+				await runtime.move(source, destination);
 			} catch (cause) {
 				throw new RunError({
 					stage: "patch",
-					message: `Could not write ${installedManifestPath}: ${errorMessage(cause)}`,
+					message: `Could not move peer dependency "${peerName}" into the package: ${errorMessage(cause)}`,
 					cause,
-				});
-			}
-
-			let peerInstallExitCode: number;
-
-			try {
-				peerInstallExitCode = await runCommand(
-					runtime,
-					sink,
-					"npm",
-					INSTALL_ARGS,
-					installedDirectory,
-					commandEnv,
-				);
-			} catch (cause) {
-				throw toRunError(cause, "patch");
-			}
-
-			if (peerInstallExitCode !== 0) {
-				throw new RunError({
-					stage: "patch",
-					message: `npm install for peer dependencies failed with exit code ${peerInstallExitCode}.`,
-					exitCode: peerInstallExitCode,
 				});
 			}
 		}

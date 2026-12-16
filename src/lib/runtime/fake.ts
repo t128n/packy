@@ -67,6 +67,7 @@ export class FakeRuntime implements Runtime {
 	readonly removed: string[] = [];
 	readonly reads: string[] = [];
 	readonly lists: string[] = [];
+	readonly moves: { from: string; to: string }[] = [];
 
 	commandHandler: FakeCommandHandler | undefined;
 	mountError: Error | undefined;
@@ -212,6 +213,27 @@ export class FakeRuntime implements Runtime {
 		}
 
 		return [...entries].toSorted();
+	}
+
+	async move(source: string, destination: string): Promise<void> {
+		const from = normalizePath(source);
+		const to = normalizePath(destination);
+		const entries = [...this.files.entries()].filter(([path]) =>
+			isWithin(path, from),
+		);
+
+		if (entries.length === 0) {
+			throw new Error(
+				`ENOENT: no such file or directory, rename '${from}'`,
+			);
+		}
+
+		this.moves.push({ from, to });
+
+		for (const [path, contents] of entries) {
+			this.files.delete(path);
+			this.files.set(`${to}${path.slice(from.length)}`, contents);
+		}
 	}
 
 	async remove(path: string): Promise<void> {

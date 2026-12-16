@@ -47,6 +47,7 @@
 	let workflowRegion = $state<HTMLElement>();
 	let pickerRegion = $state<HTMLElement>();
 	let destroyed = false;
+	let logFrame: number | null = null;
 
 	let statusMessage = $derived.by(() => {
 		if (phase === "running") {
@@ -74,6 +75,7 @@
 
 	onDestroy(() => {
 		destroyed = true;
+		cancelLogFrame();
 		revokeDownloadUrl();
 	});
 
@@ -94,7 +96,15 @@
 		}
 	}
 
+	function cancelLogFrame() {
+		if (logFrame !== null) {
+			cancelAnimationFrame(logFrame);
+			logFrame = null;
+		}
+	}
+
 	function resetLog() {
+		cancelLogFrame();
 		log = "";
 	}
 
@@ -123,12 +133,22 @@
 					stage = nextStage;
 				},
 				onLog(chunk) {
-					liveLog.append(chunk);
-					log = liveLog.text();
+					liveLog.appendSanitized(chunk);
+
+					if (logFrame === null) {
+						logFrame = requestAnimationFrame(() => {
+							logFrame = null;
+
+							if (!destroyed) {
+								log = liveLog.text();
+							}
+						});
+					}
 				},
 			});
 
 			if (destroyed) return;
+			cancelLogFrame();
 			result = run;
 			log = run.log;
 			stage = null;
@@ -141,6 +161,7 @@
 			void focusWorkflow();
 		} catch (cause) {
 			if (destroyed) return;
+			cancelLogFrame();
 			if (isRunError(cause)) {
 				failure = {
 					stage: cause.stage,

@@ -174,6 +174,19 @@ export function createWebContainerRuntime(
 			return container.fs.readdir(path);
 		},
 
+		async move(source: string, destination: string): Promise<void> {
+			const container = await getContainer();
+			const separator = destination.lastIndexOf("/");
+
+			if (separator > 0) {
+				await container.fs.mkdir(destination.slice(0, separator), {
+					recursive: true,
+				});
+			}
+
+			await container.fs.rename(source, destination);
+		},
+
 		async remove(path: string): Promise<void> {
 			// A failed boot never produced a container. Cleanup must not boot one.
 			if (bootedContainer === null) {

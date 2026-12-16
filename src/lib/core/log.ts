@@ -33,7 +33,8 @@ export function stripAnsi(input: string): string {
 }
 
 type LogBuffer = {
-	append(chunk: string): void;
+	append(chunk: string): string;
+	appendSanitized(chunk: string): string;
 	text(): string;
 };
 
@@ -67,34 +68,55 @@ function isCompleteEscape(value: string): boolean {
  * oldest content is dropped and a `[truncated]` marker is prefixed.
  */
 export function createLogBuffer(): LogBuffer {
-	let buffer = "";
+	const chunks: string[] = [];
+	let head = 0;
 	let retainedBytes = 0;
 	let pendingCarriageReturn = false;
 	let pendingEscape = "";
 	let truncated = false;
 
-	const tailBudget = MAX_LOG_BYTES;
+	function discardHead(): void {
+		chunks[head] = "";
+		head += 1;
 
-	function trimTail(): void {
-		const bytes = encoder.encode(buffer);
-
-		if (bytes.length <= tailBudget) {
-			retainedBytes = bytes.length;
-			return;
+		if (head > 1024 && head * 2 > chunks.length) {
+			chunks.splice(0, head);
+			head = 0;
 		}
+	}
 
-		let start = bytes.length - tailBudget;
+	/** Drop bytes from the front, keeping at most MAX_LOG_BYTES of tail. */
+	function trimToTail(): void {
+		while (retainedBytes > MAX_LOG_BYTES) {
+			const first = chunks[head];
 
-		// Never start inside a multi-byte UTF-8 sequence.
-		while (
-			start < bytes.length &&
-			(bytes[start]! & 0b1100_0000) === 0b1000_0000
-		) {
-			start += 1;
+			if (first === undefined) {
+				break;
+			}
+
+			const excess = retainedBytes - MAX_LOG_BYTES;
+			const firstBytes = encoder.encode(first);
+
+			if (excess >= firstBytes.length) {
+				discardHead();
+				retainedBytes -= firstBytes.length;
+				continue;
+			}
+
+			let start = excess;
+
+			// Never start inside a multi-byte UTF-8 sequence.
+			while (
+				start < firstBytes.length &&
+				(firstBytes[start]! & 0b1100_0000) === 0b1000_0000
+			) {
+				start += 1;
+			}
+
+			chunks[head] = decoder.decode(firstBytes.subarray(start));
+			retainedBytes -= start;
+			break;
 		}
-
-		buffer = decoder.decode(bytes.subarray(start));
-		retainedBytes = bytes.length - start;
 	}
 
 	function push(value: string): void {
@@ -102,19 +124,16 @@ export function createLogBuffer(): LogBuffer {
 			return;
 		}
 
-		buffer += value;
+		chunks.push(value);
 		retainedBytes += encoder.encode(value).length;
 
-		if (!truncated && retainedBytes > MAX_LOG_BYTES) {
+		if (retainedBytes > MAX_LOG_BYTES) {
 			truncated = true;
-		}
-
-		if (truncated && retainedBytes > tailBudget) {
-			trimTail();
+			trimToTail();
 		}
 	}
 
-	function append(chunk: string): void {
+	function append(chunk: string): string {
 		const combined = pendingEscape + chunk;
 		pendingEscape = "";
 
@@ -139,7 +158,15 @@ export function createLogBuffer(): LogBuffer {
 			normalized = normalized.slice(0, -1);
 		}
 
-		push(normalized.replace(/\r\n?/g, "\n"));
+		const output = normalized.replace(/\r\n?/g, "\n");
+
+		push(output);
+		return output;
+	}
+
+	function appendSanitized(chunk: string): string {
+		push(chunk);
+		return chunk;
 	}
 
 	function text(): string {
@@ -149,8 +176,10 @@ export function createLogBuffer(): LogBuffer {
 			push("\n");
 		}
 
-		return truncated ? `${TRUNCATION_MARKER}${buffer}` : buffer;
+		const body = chunks.slice(head).join("");
+
+		return truncated ? `${TRUNCATION_MARKER}${body}` : body;
 	}
 
-	return { append, text };
+	return { append, appendSanitized, text };
 }

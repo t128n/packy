@@ -39,6 +39,7 @@ export type Runtime = {
 	writeText(path: string, contents: string): Promise<void>;
 	readBinary(path: string): Promise<Uint8Array>;
 	list(path: string): Promise<string[]>;
+	move(source: string, destination: string): Promise<void>;
 	remove(path: string): Promise<void>;
 };
 
