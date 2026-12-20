@@ -19,5 +19,7 @@ export default defineConfig({
 		"content/**/*.md",
 		"public/coi-serviceworker.js",
 		"src/components/ui/**",
+		// Written by `shadcn add t128n/design/t128n`; formatting it makes the next add duplicate rules.
+		"src/index.css",
 	],
 });
