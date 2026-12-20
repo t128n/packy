@@ -20,8 +20,10 @@
   wrap them in `src/components/` instead, so `shadcn add` stays conflict-free.
 - Change theme tokens through the
   [t128n design](https://github.com/t128n/design) registry, not in
-  `src/index.css` by hand. Do not add another component library or token
-  system.
+  `src/index.css` by hand. Install or update the theme with
+  `bunx shadcn@latest add t128n/design/t128n`; it resolves from GitHub, so
+  `registries` in `components.json` stays `{}`. Do not add another component
+  library or token system.
 - Keep `src/lib/core/` free of React, DOM, network, and filesystem access.
 - Add `bun:test` coverage for core behavior changes.
 - Include a clear summary in the pull request template.
