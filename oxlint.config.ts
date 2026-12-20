@@ -1,9 +1,14 @@
 import { defineConfig } from "oxlint";
 
 export default defineConfig({
+	plugins: ["typescript", "unicorn", "oxc", "react"],
 	jsPlugins: ["@e18e/eslint-plugin"],
 	ignorePatterns: ["dist", "node_modules", "public/coi-serviceworker.js"],
 	rules: {
+		// react
+		"react/rules-of-hooks": "error",
+		"react/exhaustive-deps": "error",
+
 		// modernization
 		"e18e/prefer-array-at": "error",
 		"e18e/prefer-array-fill": "error",

@@ -1,11 +1,9 @@
 import { expect, test } from "@playwright/test";
 
-const RESOLVED_VERSION = /Resolved:\s*2\.0\.0/;
+const RESOLVED_VERSION = /Resolves to\s*2\.0\.0/;
 const UNPUBLISHED = /not published/;
-const REQUESTED = /Requested: latest/;
-const REQUESTED_NEXT = /Requested: next/;
-const NEXT_RESOLVED = /Resolved:\s*3\.0\.0-beta\.1/;
-const REQUESTED_ONE = /Requested: 1\.0\.0/;
+const NEXT_RESOLVED = /Resolves to\s*3\.0\.0-beta\.1/;
+const ONE_RESOLVED = /Resolves to\s*1\.0\.0/;
 const NEW_RESULT = /new-result/;
 const OLD_RESULT = /old-result/;
 const EXAMPLE_RESULT = /@scope\/example/;
@@ -49,23 +47,21 @@ test("search, keyboard selection and version validation", async ({ page }) => {
 	const search = page.getByLabel("Package", { exact: true });
 	await search.fill("@scope/example");
 	await search.press("Enter");
-	await expect(
-		page.getByRole("heading", { name: "@scope/example" }),
-	).toBeVisible();
+	await expect(page.getByLabel("Version", { exact: true })).toBeFocused();
 	await expect(page.getByText(RESOLVED_VERSION)).toBeVisible();
-	await page.getByText("Advanced options").click();
 	await page
-		.getByRole("button", { name: "Use a version range or tag" })
+		.getByRole("button", { name: "Use a version range or tag instead" })
 		.click();
-	const version = page.getByLabel("Version specification");
+	const version = page.getByLabel("Version range or tag");
+	await expect(version).toBeFocused();
 	await version.fill("99.99.99");
 	await expect(page.getByText(UNPUBLISHED)).toBeVisible();
 	await expect(
-		page.getByRole("button", { name: "Create bundle" }),
+		page.getByRole("button", { name: "Build bundle" }),
 	).toBeDisabled();
 	await version.fill("^1.0.0");
 	await expect(
-		page.getByRole("button", { name: "Create bundle" }),
+		page.getByRole("button", { name: "Build bundle" }),
 	).toBeEnabled();
 });
 
@@ -74,16 +70,17 @@ test("version selector groups dist-tags and versions", async ({ page }) => {
 	const version = page.getByLabel("Version", { exact: true });
 	await expect(version.locator("optgroup")).toHaveCount(2);
 	await version.selectOption("next");
-	await expect(page.getByText(REQUESTED_NEXT)).toBeVisible();
 	await expect(page.getByText(NEXT_RESOLVED)).toBeVisible();
 	await version.selectOption("1.0.0");
-	await expect(page.getByText(REQUESTED_ONE)).toBeVisible();
+	await expect(page.getByText(ONE_RESOLVED)).toBeVisible();
 });
 
 test("mobile layout and footer stay focused", async ({ page }) => {
 	await page.setViewportSize({ width: 320, height: 720 });
 	await expect(
-		page.getByRole("heading", { name: "Create bundle" }),
+		page.getByRole("heading", {
+			name: "Bundle an npm package for offline installs",
+		}),
 	).toBeVisible();
 	await expect(page.locator("footer")).toContainText("© 2026 Torben Haack");
 	await expect(page.locator("footer")).not.toContainText(
@@ -94,6 +91,21 @@ test("mobile layout and footer stay focused", async ({ page }) => {
 			() => document.documentElement.scrollWidth <= innerWidth,
 		),
 	).toBe(true);
+});
+
+test("whitespace-only edits keep the current search results", async ({
+	page,
+}) => {
+	const search = page.getByLabel("Package", { exact: true });
+	await search.fill("@scope/example");
+	await expect(
+		page.getByRole("button", { name: EXAMPLE_RESULT }),
+	).toBeVisible();
+	await search.fill("@scope/example ");
+	await expect(
+		page.getByRole("button", { name: EXAMPLE_RESULT }),
+	).toBeVisible();
+	await expect(page.getByText("Searching npm…")).toHaveCount(0);
 });
 
 test("no search results explains how to continue", async ({ page }) => {
@@ -170,12 +182,27 @@ export function createWebContainerRuntime() {
   };
 }`;
 
+/** The page and both columns fit the viewport without scrolling. */
+async function expectNoScroll(page: import("@playwright/test").Page) {
+	const overflow = await page.evaluate(() => {
+		const root = document.scrollingElement as HTMLElement;
+		const columns = [...document.querySelectorAll("aside, main")];
+		return {
+			page:
+				root.scrollHeight > innerHeight ||
+				root.scrollWidth > innerWidth,
+			columns: columns.some(
+				(column) => column.scrollHeight > column.clientHeight + 1,
+			),
+		};
+	});
+	expect(overflow).toEqual({ page: false, columns: false });
+}
+
 async function selectFixture(page: import("@playwright/test").Page) {
 	await page.getByLabel("Package", { exact: true }).fill("@scope/example");
 	await page.getByRole("button", { name: EXAMPLE_RESULT }).first().click();
-	await expect(
-		page.getByRole("heading", { name: "@scope/example" }),
-	).toBeVisible();
+	await expect(page.getByLabel("Version", { exact: true })).toBeVisible();
 }
 
 test("build, download, copy and reset", async ({ page, context }) => {
@@ -184,17 +211,20 @@ test("build, download, copy and reset", async ({ page, context }) => {
 	);
 	await context.grantPermissions(["clipboard-read", "clipboard-write"]);
 	await page.reload();
+	await expectNoScroll(page);
 	await selectFixture(page);
+	await expectNoScroll(page);
 	await page
-		.getByRole("button", { name: "Create bundle" })
+		.getByRole("button", { name: "Build bundle" })
 		.evaluate((button: HTMLButtonElement) => {
 			button.click();
 			button.click();
 		});
 	await expect(
-		page.getByRole("heading", { name: "Bundle ready" }),
+		page.getByRole("button", { name: "Download bundle" }),
 	).toBeVisible();
-	await expect(page.locator(".workflow-focus")).toBeFocused();
+	await expect(page.locator("#step-install")).toBeFocused();
+	await expectNoScroll(page);
 	expect(
 		await page.evaluate(
 			() =>
@@ -234,7 +264,7 @@ test("build, download, copy and reset", async ({ page, context }) => {
 			"The download could not be started. Check your browser’s download settings and try again.",
 		),
 	).toBeVisible();
-	await page.getByRole("button", { name: "Create another bundle" }).click();
+	await page.getByRole("button", { name: "Bundle another package" }).click();
 	await expect(page.getByLabel("Package", { exact: true })).toBeFocused();
 });
 
@@ -249,25 +279,25 @@ test("failed build preserves configuration and supports retry", async ({
 	});
 	await page.reload();
 	await selectFixture(page);
-	await page.getByRole("button", { name: "Create bundle" }).click();
+	await page.getByRole("button", { name: "Build bundle" }).click();
 	await expect(
 		page.getByText(
 			"This version is not available on npm. Choose another version.",
 		),
 	).toBeVisible();
-	await expect(page.locator(".workflow-focus")).toBeFocused();
-	await expect(page.getByText("Pending").first()).toBeVisible();
-	await page.getByRole("button", { name: "Edit package or version" }).click();
-	await expect(
-		page.getByRole("heading", { name: "@scope/example" }),
-	).toBeVisible();
-	await expect(page.getByText(REQUESTED)).toBeVisible();
+	await expect(page.locator("#step-build")).toBeFocused();
+	await expectNoScroll(page);
+	await expect(page.getByText("Pending").first()).toBeAttached();
+	await page.getByRole("button", { name: "Change version" }).first().click();
+	const version = page.getByLabel("Version", { exact: true });
+	await expect(version).toBeFocused();
+	await expect(version).toHaveValue("latest");
 	await page.evaluate(() => {
 		(window as unknown as { __failInstall: boolean }).__failInstall = false;
 	});
-	await page.getByRole("button", { name: "Create bundle" }).click();
+	await page.getByRole("button", { name: "Build bundle" }).click();
 	await expect(
-		page.getByRole("heading", { name: "Bundle ready" }),
+		page.getByRole("button", { name: "Download bundle" }),
 	).toBeVisible();
 });
 
@@ -282,7 +312,7 @@ test("a failed build can be retried without losing the selection", async ({
 	});
 	await page.reload();
 	await selectFixture(page);
-	await page.getByRole("button", { name: "Create bundle" }).click();
+	await page.getByRole("button", { name: "Build bundle" }).click();
 	await expect(
 		page.getByText(
 			"This version is not available on npm. Choose another version.",
@@ -293,6 +323,6 @@ test("a failed build can be retried without losing the selection", async ({
 	});
 	await page.getByRole("button", { name: "Retry" }).click();
 	await expect(
-		page.getByRole("heading", { name: "Bundle ready" }),
+		page.getByRole("button", { name: "Download bundle" }),
 	).toBeVisible();
 });

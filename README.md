@@ -35,11 +35,12 @@ requirements before relying on it in an air-gapped environment.
 
 ## Tech stack
 
-- Svelte 5
+- React 19
 - TypeScript
 - Vite
-- [Bootstrap 5](https://getbootstrap.com/)
-- [SvelteStrap](https://sveltestrap.js.org/)
+- [Tailwind CSS 4](https://tailwindcss.com/)
+- [shadcn/ui](https://ui.shadcn.com/) (Base UI) with the
+  [t128n design](https://github.com/t128n/design) theme
 - WebContainers
 
 ## Requirements
@@ -70,7 +71,8 @@ bun run build
   manifest, manifest patching, pack-output parsing, bounded logging, and the
   `runBundle` orchestrator.
 - `src/lib/runtime/` — WebContainer adapter and an in-memory fake for tests.
-- `src/components/` — Svelte UI built with Bootstrap 5 and SvelteStrap.
+- `src/components/` — React UI. `src/components/ui/` holds stock shadcn/ui
+  components; `src/index.css` holds the t128n theme.
 
 The core has no DOM, network, or filesystem access. The caller owns the Blob
 URL and the download UI.

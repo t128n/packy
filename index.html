@@ -11,7 +11,16 @@
 			content="Turn one npm package reference into a single tarball for offline and air-gapped installs."
 		/>
 		<meta name="application-name" content="packy" />
-		<meta name="theme-color" content="#0c0c0c" />
+		<meta
+			name="theme-color"
+			content="#ffffff"
+			media="(prefers-color-scheme: light)"
+		/>
+		<meta
+			name="theme-color"
+			content="#0a0a0a"
+			media="(prefers-color-scheme: dark)"
+		/>
 		<meta name="robots" content="index,follow" />
 		<meta property="og:title" content="packy" />
 		<meta
@@ -21,8 +30,19 @@
 		<meta property="og:type" content="website" />
 		<meta property="og:url" content="https://packy.js.org/" />
 		<title>packy — offline npm bundles</title>
+		<script>
+			const darkQuery = matchMedia("(prefers-color-scheme: dark)");
+			const applyTheme = () =>
+				document.documentElement.classList.toggle(
+					"dark",
+					darkQuery.matches,
+				);
+			applyTheme();
+			darkQuery.addEventListener("change", applyTheme);
+		</script>
 	</head>
 	<body>
-		<script type="module" src="/src/main.ts"></script>
+		<div id="root"></div>
+		<script type="module" src="/src/main.tsx"></script>
 	</body>
 </html>
