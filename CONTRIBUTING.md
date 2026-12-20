@@ -14,12 +14,14 @@
 ## Guidelines
 
 - Keep changes focused and small.
-- Use Svelte 5 runes and `onclick` event attributes.
-- Use Bootstrap 5 utilities and SvelteStrap components. Do not add another
-  component library, a new token system, or broad custom styling. Keep
-  application-specific CSS limited to genuine layout and behavior needs.
-- Keep `src/lib/core/` free of Svelte, DOM, network, and filesystem access.
+- Use React function components and hooks.
+- Use shadcn/ui components and Tailwind utilities. Add components with
+  `bunx shadcn@latest add <name>`. Do not edit files in `src/components/ui/`;
+  wrap them in `src/components/` instead, so `shadcn add` stays conflict-free.
+- Change theme tokens through the
+  [t128n design](https://github.com/t128n/design) registry, not in
+  `src/index.css` by hand. Do not add another component library or token
+  system.
+- Keep `src/lib/core/` free of React, DOM, network, and filesystem access.
 - Add `bun:test` coverage for core behavior changes.
-- `src/sveltestrap.d.ts` is a compatibility shim for SvelteStrap's Svelte 3-era
-  type declarations. Remove it when upstream publishes Svelte 5 types.
 - Include a clear summary in the pull request template.

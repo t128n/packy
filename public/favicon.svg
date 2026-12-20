@@ -1,19 +1,24 @@
 <svg
 	xmlns="http://www.w3.org/2000/svg"
-	viewBox="0 0 8 8"
-	shape-rendering="crispEdges"
+	viewBox="0 0 32 32"
 	role="img"
 	aria-labelledby="title"
 >
 	<title id="title">packy</title>
-	<rect width="8" height="8" fill="#0c0c0c" />
-	<!-- shadow -->
-	<rect x="3" y="3" width="2" height="2" fill="#fafafa" fill-opacity="0.22" />
-	<!-- p -->
-	<g fill="#fafafa">
-		<rect x="2" y="1" width="4" height="1" />
-		<rect x="2" y="1" width="1" height="6" />
-		<rect x="5" y="1" width="1" height="4" />
-		<rect x="2" y="5" width="4" height="1" />
+	<rect width="32" height="32" rx="7" fill="#171717" />
+	<g
+		transform="translate(6 6) scale(0.8333)"
+		fill="none"
+		stroke="#fafafa"
+		stroke-width="2"
+		stroke-linecap="round"
+		stroke-linejoin="round"
+	>
+		<path
+			d="M11 21.73a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73z"
+		/>
+		<path d="M12 22V12" />
+		<polyline points="3.29 7 12 12 20.71 7" />
+		<path d="m7.5 4.27 9 5.15" />
 	</g>
 </svg>

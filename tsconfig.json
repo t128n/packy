@@ -14,14 +14,15 @@
 		"noUnusedLocals": true,
 		"noUnusedParameters": true,
 		"noFallthroughCasesInSwitch": true,
+		"jsx": "react-jsx",
 		"types": ["vite/client", "node", "bun"],
 		"paths": {
-			"~/*": ["./src/*"]
+			"@/*": ["./src/*"]
 		}
 	},
 	"include": [
 		"src/**/*.ts",
-		"src/**/*.svelte",
+		"src/**/*.tsx",
 		"scripts/**/*.ts",
 		"vite.config.ts",
 		"taze.config.ts"

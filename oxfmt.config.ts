@@ -18,5 +18,6 @@ export default defineConfig({
 		"**/*.mdc",
 		"content/**/*.md",
 		"public/coi-serviceworker.js",
+		"src/components/ui/**",
 	],
 });

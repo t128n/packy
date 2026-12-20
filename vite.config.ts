@@ -1,6 +1,7 @@
 import { fileURLToPath } from "node:url";
 
-import { svelte } from "@sveltejs/vite-plugin-svelte";
+import tailwindcss from "@tailwindcss/vite";
+import react from "@vitejs/plugin-react";
 import { defineConfig } from "vite";
 
 const crossOriginHeaders = {
@@ -12,10 +13,10 @@ const crossOriginHeaders = {
 export default defineConfig({
 	resolve: {
 		alias: {
-			"~": fileURLToPath(new URL("./src", import.meta.url)),
+			"@": fileURLToPath(new URL("./src", import.meta.url)),
 		},
 	},
-	plugins: [svelte()],
+	plugins: [react(), tailwindcss()],
 	server: {
 		headers: crossOriginHeaders,
 	},
