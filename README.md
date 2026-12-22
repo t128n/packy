@@ -76,3 +76,7 @@ bun run build
 
 The core has no DOM, network, or filesystem access. The caller owns the Blob
 URL and the download UI.
+
+## License
+
+[MIT](LICENSE)
