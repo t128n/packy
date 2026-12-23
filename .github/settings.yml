@@ -1,6 +1,6 @@
 repository:
     name: packy
-    description: "packy helps build and bundle package-based projects in the browser."
+    description: "Bundle an npm package with all its dependencies into one file for offline installs."
     homepage: https://packy.js.org
     topics: react, vite, webcontainers, npm, packages, offline
     has_issues: true
